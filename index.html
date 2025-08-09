@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Neon Dodger — Single‑File (Themed Settings + Orb Info)</title>
+    <style>
+      :root {
+        --bg: #0b1020;
+        --fg: #eaf2ff;
+        --accent: #5af;
+        --accent2: #f0f;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto,
+          Ubuntu, Cantarell, "Helvetica Neue", Arial;
+      }
+      #wrap {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .hud {
+        position: fixed;
+        top: 12px;
+        left: 12px;
+        right: 12px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        z-index: 10;
+        pointer-events: none;
+      }
+      .pill {
+        backdrop-filter: blur(10px);
+        background: rgba(14, 20, 40, 0.5);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 999px;
+        padding: 8px 14px;
+        font-weight: 600;
+        letter-spacing: 0.2px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      }
+      .left {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .right {
+        margin-left: auto;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .key {
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.08);
+        border-radius: 8px;
+        padding: 2px 6px;
+        font-weight: 700;
+        font-size: 12px;
+      }
+      .centerMsg {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        z-index: 9;
+      }
+      .card {
+        max-width: 720px;
+        margin: 12px;
+        padding: 24px;
+        border-radius: 20px;
+        background: linear-gradient(
+          180deg,
+          rgba(20, 26, 50, 0.85),
+          rgba(10, 12, 28, 0.85)
+        );
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+      }
+      h1 {
+        font-size: 36px;
+        margin: 0 0 8px;
+        letter-spacing: 0.5px;
+      }
+      p {
+        opacity: 0.9;
+        line-height: 1.6;
+      }
+      .btns {
+        display: flex;
+        gap: 12px;
+        justify-content: center;
+        margin-top: 18px;
+      }
+      .btn {
+        cursor: pointer;
+        border: none;
+        border-radius: 14px;
+        padding: 12px 18px;
+        font-weight: 700;
+        letter-spacing: 0.3px;
+        color: #071018;
+        background: linear-gradient(135deg, #5af, #a5f);
+        box-shadow: 0 10px 30px rgba(90, 170, 255, 0.35);
+      }
+      .btn.secondary {
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--fg);
+        box-shadow: none;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+      }
+      .muter {
+        position: fixed;
+        bottom: 12px;
+        right: 12px;
+        z-index: 10;
+        pointer-events: auto;
+      }
+      .muter button {
+        cursor: pointer;
+        border: none;
+        border-radius: 12px;
+        padding: 10px 12px;
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--fg);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+      }
+      .toast {
+        position: fixed;
+        bottom: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 11;
+        background: rgba(16, 24, 40, 0.8);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        padding: 10px 14px;
+        border-radius: 12px;
+        font-weight: 600;
+        display: none;
+      }
+
+      /* Themed Settings (non-overlapping) */
+      #settings {
+        position: fixed;
+        top: 60px;
+        right: 12px;
+        z-index: 11;
+        pointer-events: auto;
+      }
+      #settings .gear-btn {
+        cursor: pointer;
+        border: none;
+        border-radius: 14px;
+        padding: 10px 12px;
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--fg);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      }
+      #settings .panel {
+        margin-top: 10px;
+        min-width: 280px;
+        border-radius: 16px;
+        background: linear-gradient(
+          180deg,
+          rgba(20, 26, 50, 0.9),
+          rgba(10, 12, 28, 0.9)
+        );
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        box-shadow: 0 18px 60px rgba(0, 0, 0, 0.45);
+        padding: 12px;
+        display: none;
+      }
+      #settings .panel.open {
+        display: block;
+        animation: fadeIn 0.15s ease-out;
+      }
+      #settings .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 6px;
+      }
+      #settings label {
+        font-size: 12px;
+        opacity: 0.9;
+      }
+      #settings input[type="color"] {
+        appearance: none;
+        width: 32px;
+        height: 24px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        padding: 0;
+        cursor: pointer;
+      }
+      #settings input[type="range"] {
+        width: 160px;
+      }
+      #settings .chips {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-top: 6px;
+      }
+      .chip {
+        cursor: pointer;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 999px;
+        padding: 6px 10px;
+        font-size: 12px;
+        background: rgba(255, 255, 255, 0.06);
+      }
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(-4px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      @media (max-width: 760px) {
+        h1 {
+          font-size: 28px;
+        }
+        #settings {
+          top: auto;
+          bottom: 64px;
+          right: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="wrap">
+      <canvas id="game"></canvas>
+    </div>
+
+    <!-- Settings button + panel (top-right) -->
+    <div id="settings">
+      <button
+        class="gear-btn"
+        id="gearBtn"
+        aria-expanded="false"
+        aria-controls="settingsPanel"
+        title="Settings"
+      >
+        ⚙️ Settings
+      </button>
+      <div
+        class="panel"
+        id="settingsPanel"
+        role="dialog"
+        aria-label="Game settings"
+      >
+        <div class="row">
+          <label for="cursorColor">Ship color</label
+          ><input type="color" id="cursorColor" value="#8dd0ff" />
+        </div>
+        <div class="row">
+          <label for="cursorSize">Ship size</label
+          ><input
+            type="range"
+            id="cursorSize"
+            min="0.7"
+            max="1.6"
+            step="0.1"
+            value="1.0"
+          />
+        </div>
+        <div
+          class="row"
+          style="flex-direction: column; align-items: flex-start"
+        >
+          <label>Presets</label>
+          <div class="chips">
+            <button class="chip" data-color="#8dd0ff">Cyan</button>
+            <button class="chip" data-color="#ff7afb">Magenta</button>
+            <button class="chip" data-color="#7dff95">Lime</button>
+            <button class="chip" data-color="#ffd76b">Amber</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud" aria-live="polite">
+      <div class="left pill" id="scoreHud">Score: 0 • Best: 0</div>
+      <div class="pill">⚡ Multiplier: <span id="mult">1.0×</span></div>
+      <div class="right pill">
+        Controls: <span class="key">WASD</span>/<span class="key">←↑→↓</span> or
+        drag • <span class="key">P</span> pause •
+        <span class="key">H</span> help
+      </div>
+    </div>
+
+    <div class="centerMsg" id="overlay">
+      <div class="card">
+        <h1>Neon Dodger</h1>
+        <p>
+          Glide your ship, collect energy orbs, and survive waves of glowing
+          hazards. Build your score and multiplier to chase a new personal best.
+        </p>
+        <p style="text-align: left; margin: 0 auto; max-width: 520px">
+          <b>Orbs:</b><br />
+          • <b>Cyan Orb</b> — +50 score, small multiplier boost (builds
+          combo).<br />
+          • <b>Green Orb</b> — rarer; +75 score, bigger multiplier boost.<br />
+          (The multiplier increases your passive score gain and orb value.)
+        </p>
+        <p>
+          <b>Controls:</b> Move with <span class="key">WASD</span> or arrow
+          keys. On touch devices, drag anywhere. Avoid hazards. Press
+          <span class="key">P</span> to pause, <span class="key">H</span> to
+          toggle this help. Use <b>⚙️ Settings</b> (top‑right) to customize ship
+          color and size.
+        </p>
+        <div class="btns">
+          <button class="btn" id="startBtn">Play</button>
+          <button class="btn secondary" id="practiceBtn">Chill Mode</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="muter">
+      <button id="muteBtn" aria-label="Toggle sound">🔊 Sound</button>
+    </div>
+    <div class="toast" id="toast"></div>
+
+    <script>
+      (function () {
+        // Canvas setup
+        const canvas = document.getElementById("game");
+        const ctx = canvas.getContext("2d", { alpha: false });
+        const DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+        function resize() {
+          const w = (canvas.clientWidth = window.innerWidth);
+          const h = (canvas.clientHeight = window.innerHeight);
+          canvas.width = Math.floor(w * DPR);
+          canvas.height = Math.floor(h * DPR);
+          ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        }
+        window.addEventListener("resize", resize);
+        resize();
+
+        // UI elements
+        const scoreHud = document.getElementById("scoreHud");
+        const multHud = document.getElementById("mult");
+        const overlay = document.getElementById("overlay");
+        const startBtn = document.getElementById("startBtn");
+        const practiceBtn = document.getElementById("practiceBtn");
+        const muteBtn = document.getElementById("muteBtn");
+        const toast = document.getElementById("toast");
+        const colorInput = document.getElementById("cursorColor");
+        const sizeInput = document.getElementById("cursorSize");
+        const gearBtn = document.getElementById("gearBtn");
+        const settingsPanel = document.getElementById("settingsPanel");
+        const presetChips = Array.from(document.querySelectorAll(".chip"));
+
+        function showToast(msg) {
+          toast.textContent = msg;
+          toast.style.display = "block";
+          clearTimeout(showToast.tid);
+          showToast.tid = setTimeout(
+            () => (toast.style.display = "none"),
+            1400
+          );
+        }
+
+        // Audio
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        let actx = null;
+        function ensureAudio() {
+          if (state.muted) return;
+          if (!actx) {
+            actx = new AudioCtx();
+          }
+        }
+        function beep(type = "sine", freq = 440, dur = 0.08, gain = 0.03) {
+          if (state.muted) return;
+          ensureAudio();
+          if (!actx) return;
+          const t0 = actx.currentTime;
+          const o = actx.createOscillator();
+          const g = actx.createGain();
+          o.type = type;
+          o.frequency.value = freq;
+          g.gain.value = gain;
+          g.gain.setTargetAtTime(0, t0 + dur * 0.4, dur * 0.3);
+          o.connect(g).connect(actx.destination);
+          o.start();
+          o.stop(t0 + dur);
+        }
+
+        // Game state
+        const state = {
+          running: false,
+          paused: false,
+          chill: false,
+          time: 0,
+          score: 0,
+          best: Number(localStorage.getItem("neon_best") || 0),
+          mult: 1,
+          targetMult: 1,
+          player: null,
+          hazards: [],
+          orbs: [],
+          particles: [],
+          keys: new Set(),
+          mouse: {
+            x: window.innerWidth / 2,
+            y: window.innerHeight / 2,
+            active: false,
+          },
+          spawnTimer: 0,
+          orbTimer: 0,
+          shake: 0,
+          muted: false,
+          shipColor: colorInput.value,
+          shipScale: Number(sizeInput.value),
+        };
+
+        muteBtn.onclick = () => {
+          state.muted = !state.muted;
+          muteBtn.textContent = state.muted ? "🔈 Muted" : "🔊 Sound";
+          showToast(state.muted ? "Sound off" : "Sound on");
+        };
+        colorInput.addEventListener("input", (e) => {
+          state.shipColor = e.target.value;
+        });
+        sizeInput.addEventListener("input", (e) => {
+          state.shipScale = Number(e.target.value);
+        });
+        presetChips.forEach((ch) =>
+          ch.addEventListener("click", () => {
+            colorInput.value = ch.dataset.color;
+            colorInput.dispatchEvent(new Event("input"));
+          })
+        );
+        gearBtn.addEventListener("click", () => {
+          const open = settingsPanel.classList.toggle("open");
+          gearBtn.setAttribute("aria-expanded", String(open));
+        });
+        window.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") {
+            settingsPanel.classList.remove("open");
+            gearBtn.setAttribute("aria-expanded", "false");
+          }
+        });
+        window.addEventListener("click", (e) => {
+          if (!settingsPanel.contains(e.target) && e.target !== gearBtn) {
+            settingsPanel.classList.remove("open");
+            gearBtn.setAttribute("aria-expanded", "false");
+          }
+        });
+
+        // Entities
+        class Player {
+          constructor() {
+            this.x = canvas.width / (2 * DPR);
+            this.y = canvas.height / (2 * DPR);
+            this.vx = 0;
+            this.vy = 0;
+            this.baseR = 12;
+            this.maxSpeed = 6;
+            this.acc = 0.6;
+            this.friction = 0.92;
+          }
+          get r() {
+            return this.baseR * state.shipScale;
+          }
+          update() {
+            let ax = 0,
+              ay = 0;
+            if (state.keys.has("ArrowLeft") || state.keys.has("a"))
+              ax -= this.acc;
+            if (state.keys.has("ArrowRight") || state.keys.has("d"))
+              ax += this.acc;
+            if (state.keys.has("ArrowUp") || state.keys.has("w"))
+              ay -= this.acc;
+            if (state.keys.has("ArrowDown") || state.keys.has("s"))
+              ay += this.acc;
+            if (state.mouse.active) {
+              const dx = state.mouse.x - this.x;
+              const dy = state.mouse.y - this.y;
+              ax +=
+                Math.sign(dx) *
+                Math.min(Math.abs(dx) / 200, 1) *
+                this.acc *
+                1.4;
+              ay +=
+                Math.sign(dy) *
+                Math.min(Math.abs(dy) / 200, 1) *
+                this.acc *
+                1.4;
+            }
+            this.vx = this.vx + ax;
+            this.vy = this.vy + ay;
+            const sp = Math.hypot(this.vx, this.vy);
+            if (sp > this.maxSpeed) {
+              const s = this.maxSpeed / sp;
+              this.vx *= s;
+              this.vy *= s;
+            }
+            this.vx *= this.friction;
+            this.vy *= this.friction;
+            this.x += this.vx;
+            this.y += this.vy;
+            const w = canvas.width / DPR,
+              h = canvas.height / DPR;
+            if (this.x < -20) this.x = w + 20;
+            if (this.x > w + 20) this.x = -20;
+            if (this.y < -20) this.y = h + 20;
+            if (this.y > h + 20) this.y = -20;
+            spawnParticles(this.x, this.y, 1, state.shipColor);
+          }
+          draw() {
+            const ang = Math.atan2(this.vy, this.vx);
+            const scale = state.shipScale;
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.rotate(ang);
+            ctx.shadowBlur = 22;
+            ctx.shadowColor = state.shipColor;
+            ctx.fillStyle = state.shipColor;
+            ctx.beginPath();
+            ctx.moveTo(14 * scale, 0);
+            ctx.lineTo(-10 * scale, 9 * scale);
+            ctx.lineTo(-6 * scale, 0);
+            ctx.lineTo(-10 * scale, -9 * scale);
+            ctx.closePath();
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = "rgba(180,220,255,.2)";
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        class Hazard {
+          constructor() {
+            const w = canvas.width / DPR,
+              h = canvas.height / DPR;
+            const edge = Math.floor(Math.random() * 4);
+            const margin = 40;
+            this.size = 10 + Math.random() * 28;
+            if (edge === 0) {
+              this.x = -margin;
+              this.y = Math.random() * h;
+            } else if (edge === 1) {
+              this.x = w + margin;
+              this.y = Math.random() * h;
+            } else if (edge === 2) {
+              this.x = Math.random() * w;
+              this.y = -margin;
+            } else {
+              this.x = Math.random() * w;
+              this.y = h + margin;
+            }
+            const speed =
+              1.2 +
+              Math.random() * (state.chill ? 0.6 : 1.8) +
+              state.time * 0.00012;
+            const ang =
+              Math.atan2(
+                canvas.height / DPR / 2 - this.y,
+                canvas.width / DPR / 2 - this.x
+              ) +
+              (Math.random() - 0.5) * 0.7;
+            this.vx = Math.cos(ang) * speed;
+            this.vy = Math.sin(ang) * speed;
+            this.rot = Math.random() * Math.PI;
+            this.rv = (Math.random() - 0.5) * 0.1;
+            this.color = Math.random() < 0.5 ? "#f77" : "#ff7afb";
+            this.life = 16 + Math.random() * 200;
+          }
+          update() {
+            this.x += this.vx;
+            this.y += this.vy;
+            this.rot += this.rv;
+            this.life--;
+          }
+          draw() {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.rotate(this.rot);
+            ctx.shadowBlur = 25;
+            ctx.shadowColor = this.color;
+            ctx.fillStyle = this.color;
+            const s = this.size;
+            ctx.fillRect(-s / 2, -s / 2, s, s);
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = "rgba(255,255,255,.15)";
+            ctx.strokeRect(-s / 2, -s / 2, s, s);
+            ctx.restore();
+          }
+        }
+
+        class Orb {
+          constructor() {
+            const w = canvas.width / DPR,
+              h = canvas.height / DPR;
+            this.x = Math.random() * w;
+            this.y = Math.random() * h;
+            this.r = 8;
+            this.pulse = 0;
+            // 80% cyan, 20% green
+            this.kind = Math.random() < 0.8 ? "cyan" : "green";
+            this.color = this.kind === "cyan" ? "#6ff" : "#6f6";
+            this.vx = (Math.random() - 0.5) * 0.6;
+            this.vy = (Math.random() - 0.5) * 0.6;
+          }
+          update() {
+            this.pulse += 0.08;
+            this.x += this.vx;
+            this.y += this.vy;
+          }
+          draw() {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            const rr = this.r + Math.sin(this.pulse) * 1.5;
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = this.color;
+            ctx.fillStyle = this.color;
+            ctx.beginPath();
+            ctx.arc(0, 0, rr, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = "rgba(255,255,255,.2)";
+            ctx.beginPath();
+            ctx.arc(0, 0, rr + 4, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        function spawnParticles(x, y, n, color) {
+          for (let i = 0; i < n; i++) {
+            state.particles.push({
+              x,
+              y,
+              vx: (Math.random() - 0.5) * 2,
+              vy: (Math.random() - 0.5) * 2,
+              life: 20 + Math.random() * 30,
+              color,
+            });
+          }
+        }
+        function drawParticles() {
+          for (let i = state.particles.length - 1; i >= 0; i--) {
+            const p = state.particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.life -= 1;
+            ctx.globalAlpha = Math.max(0, p.life / 50);
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = p.color;
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x, p.y, 2, 2);
+            ctx.shadowBlur = 0;
+            ctx.globalAlpha = 1;
+            if (p.life <= 0) state.particles.splice(i, 1);
+          }
+        }
+
+        function collide(ax, ay, ar, bx, by, br) {
+          return (ax - bx) ** 2 + (ay - by) ** 2 <= (ar + br) ** 2;
+        }
+
+        // Background grid
+        function drawBackground() {
+          const w = canvas.width / DPR,
+            h = canvas.height / DPR;
+          const g = ctx.createLinearGradient(0, 0, 0, h);
+          g.addColorStop(0, "#091226");
+          g.addColorStop(1, "#020611");
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+          // Moving grid
+          ctx.save();
+          ctx.translate(0, (state.time * 0.04) % 40);
+          ctx.strokeStyle = "rgba(100,150,255,.08)";
+          ctx.lineWidth = 1;
+          for (let y = 0; y < h + 40; y += 40) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(w, y);
+            ctx.stroke();
+          }
+          for (let x = 0; x < w + 40; x += 40) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, h);
+            ctx.stroke();
+          }
+          ctx.restore();
+          // Vignette
+          const vg = ctx.createRadialGradient(
+            w / 2,
+            h / 2,
+            Math.min(w, h) * 0.2,
+            w / 2,
+            h / 2,
+            Math.max(w, h) * 0.8
+          );
+          vg.addColorStop(0, "rgba(0,0,0,0)");
+          vg.addColorStop(1, "rgba(0,0,0,.45)");
+          ctx.fillStyle = vg;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        // Input
+        window.addEventListener("keydown", (e) => {
+          if (
+            [
+              "ArrowUp",
+              "ArrowDown",
+              "ArrowLeft",
+              "ArrowRight",
+              "w",
+              "a",
+              "s",
+              "d",
+            ].includes(e.key)
+          ) {
+            state.keys.add(e.key);
+            ensureAudio();
+          }
+          if (e.key === "p" || e.key === "P") togglePause();
+          if (e.key === "h" || e.key === "H") toggleOverlay();
+        });
+        window.addEventListener("keyup", (e) => state.keys.delete(e.key));
+        canvas.addEventListener("pointerdown", (e) => {
+          state.mouse.active = true;
+          updateMouse(e);
+          ensureAudio();
+        });
+        window.addEventListener(
+          "pointerup",
+          () => (state.mouse.active = false)
+        );
+        window.addEventListener("pointermove", updateMouse);
+        function updateMouse(e) {
+          const rect = canvas.getBoundingClientRect();
+          state.mouse.x = e.clientX - rect.left;
+          state.mouse.y = e.clientY - rect.top;
+        }
+
+        // Game controls
+        function startGame(chill = false) {
+          overlay.style.display = "none";
+          state.running = true;
+          state.paused = false;
+          state.chill = chill;
+          state.score = 0;
+          state.mult = 1;
+          state.targetMult = 1;
+          state.time = 0;
+          state.spawnTimer = 0;
+          state.orbTimer = 0;
+          state.shake = 0;
+          state.hazards.length = 0;
+          state.orbs.length = 0;
+          state.particles.length = 0;
+          state.player = new Player();
+          spawnOrb();
+          spawnOrb();
+        }
+        function gameOver() {
+          beep("sawtooth", 120, 0.18, 0.04);
+          state.running = false;
+          overlay.style.display = "grid";
+          document.querySelector("#overlay .card h1").textContent = "Game Over";
+          document.querySelector(
+            "#overlay .card p"
+          ).innerHTML = `Score: <b>${Math.round(state.score)}</b> • Best: <b>${
+            state.best
+          }</b><br/>Press Play to try again.`;
+          if (state.score > state.best) {
+            state.best = Math.round(state.score);
+            localStorage.setItem("neon_best", state.best);
+            showToast("New best! 🎉");
+          }
+        }
+        function togglePause() {
+          if (!state.running) return;
+          state.paused = !state.paused;
+          showToast(state.paused ? "Paused" : "Resumed");
+        }
+        function toggleOverlay() {
+          overlay.style.display =
+            overlay.style.display === "none" ? "grid" : "none";
+          if (state.running) state.paused = overlay.style.display !== "none";
+        }
+
+        startBtn.addEventListener("click", () => startGame(false));
+        practiceBtn.addEventListener("click", () => startGame(true));
+
+        // Spawning
+        function spawnHazard() {
+          state.hazards.push(new Hazard());
+        }
+        function spawnOrb() {
+          state.orbs.push(new Orb());
+        }
+
+        // Main loop
+        let last = 0;
+        function loop(t) {
+          requestAnimationFrame(loop);
+          const dt = Math.min(32, t - last || 16);
+          last = t;
+          if (!state.running || state.paused) {
+            drawBackground();
+            if (state.player) state.player.draw();
+            drawParticles();
+            drawHUD();
+            return;
+          }
+          state.time += dt;
+          state.spawnTimer += dt;
+          state.orbTimer += dt;
+          const spawnEvery = Math.max(
+            180 - state.time * 0.02,
+            state.chill ? 420 : 60
+          );
+          if (state.spawnTimer > spawnEvery) {
+            state.spawnTimer = 0;
+            spawnHazard();
+            if (Math.random() < 0.5) spawnHazard();
+          }
+          if (state.orbTimer > 2000) {
+            state.orbTimer = 0;
+            spawnOrb();
+          }
+
+          // Update
+          drawBackground();
+          state.player.update();
+
+          // Hazards
+          for (let i = state.hazards.length - 1; i >= 0; i--) {
+            const h = state.hazards[i];
+            h.update();
+            h.draw();
+            if (h.life <= 0) state.hazards.splice(i, 1);
+            if (
+              collide(
+                state.player.x,
+                state.player.y,
+                state.player.r,
+                h.x,
+                h.y,
+                h.size * 0.7
+              )
+            ) {
+              spawnParticles(state.player.x, state.player.y, 60, "#ff8a8a");
+              for (let n = 0; n < 20; n++) spawnParticles(h.x, h.y, 1, h.color);
+              screenShake(12);
+              beep("square", 220, 0.12, 0.05);
+              return gameOver();
+            }
+          }
+
+          // Orbs
+          for (let i = state.orbs.length - 1; i >= 0; i--) {
+            const o = state.orbs[i];
+            o.update();
+            o.draw();
+            if (
+              collide(
+                state.player.x,
+                state.player.y,
+                state.player.r + 2,
+                o.x,
+                o.y,
+                o.r + 4
+              )
+            ) {
+              state.orbs.splice(i, 1);
+              spawnParticles(o.x, o.y, 20, o.color);
+              if (o.kind === "cyan") {
+                state.targetMult = Math.min(5, state.targetMult + 0.05);
+                state.score += 50 * state.mult;
+                beep("triangle", 880, 0.06, 0.03);
+              } else {
+                state.targetMult = Math.min(5, state.targetMult + 0.1);
+                state.score += 75 * state.mult;
+                beep("triangle", 980, 0.08, 0.035);
+              }
+            }
+          }
+
+          // Score & multiplier
+          state.mult += (state.targetMult - state.mult) * 0.02;
+          state.score += (0.03 + state.time * 0.00002) * state.mult; // passive score
+
+          // Draw
+          state.player.draw();
+          drawParticles();
+          drawHUD();
+        }
+        requestAnimationFrame(loop);
+
+        function drawHUD() {
+          scoreHud.textContent = `Score: ${Math.round(state.score)} • Best: ${
+            state.best
+          }`;
+          multHud.textContent = `${state.mult.toFixed(1)}×`;
+          if (state.shake > 0) {
+            state.shake *= 0.9;
+            const dx = (Math.random() - 0.5) * state.shake,
+              dy = (Math.random() - 0.5) * state.shake;
+            ctx.setTransform(DPR, 0, 0, DPR, dx, dy);
+          } else {
+            ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+          }
+        }
+
+        function screenShake(a) {
+          state.shake = Math.max(state.shake, a);
+        }
+      })();
+    </script>
+  </body>
+</html>
